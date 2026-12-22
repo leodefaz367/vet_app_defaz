@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import Paciente from "../models/Paciente.js"
 import Veterinario from '../models/Veterinario.js'
 import subirImagenCloudinary from '../helpers/uploadCloudinary.js'
+import { sendMailToOwner } from '../helpers/sendMail.js'
 
 const registrarPaciente = async (req, res) => {
     try{
@@ -33,6 +34,7 @@ const registrarPaciente = async (req, res) => {
         }
         
         await nuevoPaciente.save()
+        await sendMailToOwner(emailPropietario, "VET" + password)
 
         //Paso 4
 
@@ -43,7 +45,71 @@ const registrarPaciente = async (req, res) => {
     }
 }
 
+const chatbot = async (req, res) => { 
+    try{
+           const url = `https://api.cloudflare.com/client/v4/accounts/${process.env.ACCOUNT_ID}/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast`
+
+    const response = await fetch(url,
+        {
+        method: "POST",
+        headers: {
+            Authorization: `Bearer ${process.env.API_TOKEN}`,
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            messages: [
+            {
+                role: "system",
+                content: "Eres un asistente amable y experto en programación."
+            },
+            {
+                role: "user",
+                content: req.body.prompt
+            }
+            ]
+        })
+        }
+    )
+
+    const data = await response.json()
+    res.status(200).json({respuesta: data.result.response})
+    }catch (error) {
+        console.log(error)
+    }
+ }
+
+ const generate = async (req, res) => { 
+    try {
+         const url = `https://api.cloudflare.com/client/v4/accounts/${process.env.ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell`
+    const response = await fetch(url,
+        {
+        method: "POST",
+        headers: {
+            Authorization: `Bearer ${process.env.API_TOKEN}`,
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+            prompt: req.body.prompt
+        }),
+        }
+    )
+    // Convertir en formato JSON
+    const result = await response.json()
+    // ABF63HRT3HB2
+    const imageBase64 = result.result.image
+    // 010101010101 - ABF63HRT3HB2
+    const imageBuffer = Buffer.from(imageBase64, "base64")
+
+    res.set("Content-Type", "image/jpeg")
+    // 😎
+    res.send(imageBuffer)
+    } catch (error) {
+        console.log(error)
+    }
+  }
 
 export {
-    registrarPaciente
+    registrarPaciente,
+    chatbot,
+    generate
 }
